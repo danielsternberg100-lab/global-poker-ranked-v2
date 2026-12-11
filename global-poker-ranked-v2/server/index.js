@@ -133,7 +133,19 @@ function startMatch(entries,roomCode=null) {
   post(players[sb],SB);post(players[bb],BB);g.turn=nextIndex(g,bb);tell(g,'Cards dealt. Good luck!');
   if(g.turn<0) advance(g);
 }
-function roundDone(g){const a=actionable(g);if(a.length<=1)return true;return a.every(p=>p.acted&&p.bet===g.currentBet);}
+function roundDone(g){
+  const live = g.players.filter(p => !p.folded);
+  if (live.length <= 1) return true;
+
+  const a = actionable(g);
+  if (a.length === 0) return true;
+
+  // Only one player left who can act: the round is over only if
+  // they've already matched the current bet (nothing left to respond to).
+  if (a.length === 1) return a[0].bet >= g.currentBet;
+
+  return a.every(p => p.acted && p.bet === g.currentBet);
+}
 function resetStreet(g){g.players.forEach(p=>{p.bet=0;p.acted=p.folded||p.allIn;});g.currentBet=0;g.minRaise=BB;}
 function finish(g,ranked,msg){
   const old={};g.players.forEach(p=>old[p.userId]=ratingFor(p.userId).rating);
