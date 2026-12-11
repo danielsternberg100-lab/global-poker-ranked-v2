@@ -154,12 +154,31 @@ function finish(g,ranked,msg){
 }
 function awardFold(g){const w=g.players.find(p=>!p.folded);w.chips+=totalPot(g);finish(g,[] ,`${w.name} wins by fold.`);}
 function showdown(g){
-  const contenders=g.players.filter(p=>!p.folded);
-  const scored=contenders.map(p=>({p,score:evaluate([...p.hole,...g.board])})).sort((a,b)=>compareScore(b.score,a.score));
-  const winners=scored.filter(x=>compareScore(x.score,scored[0].score)===0);
-  const share=Math.floor(totalPot(g)/winners.length),rem=totalPot(g)%winners.length;
-  winners.forEach((w,i)=>w.p.chips+=share+(i===0?rem:0));
-  finish(g,[],`${winners.map(x=>x.p.name).join(', ')} win with ${HAND_NAMES[scored[0].score[0]]}.`);
+  const contenders = g.players.filter(p => !p.folded);
+  let pots = [];
+  let prevLevel = 0;
+  const sortedTotals = [...new Set(g.players.map(p => p.total))].sort((a,b)=>a-b);
+  for (const level of sortedTotals) {
+    if (level <= prevLevel) continue;
+    const contributors = g.players.filter(p => p.total > prevLevel);
+    const amount = contributors.length * (level - prevLevel);
+    const eligible = contenders.filter(p => p.total >= level);
+    if (amount > 0 && eligible.length > 0) {
+      pots.push({ amount, eligible });
+    }
+    prevLevel = level;
+  }
+  let winnersText = [];
+  for (const pot of pots) {
+    const scored = pot.eligible.map(p => ({ p, score: evaluate([...p.hole, ...g.board]) }))
+      .sort((a,b) => compareScore(b.score, a.score));
+    const potWinners = scored.filter(x => compareScore(x.score, scored[0].score) === 0);
+    const share = Math.floor(pot.amount / potWinners.length);
+    const rem = pot.amount % potWinners.length;
+    potWinners.forEach((w,i) => { w.p.chips += share + (i===0 ? rem : 0); });
+    winnersText.push(`${potWinners.map(x=>x.p.name).join(', ')} win ${pot.amount} with ${HAND_NAMES[scored[0].score[0]]}`);
+  }
+  finish(g, [], winnersText.join(' | '));
 }
 function advance(g){
   if(g.players.filter(p=>!p.folded).length===1){awardFold(g);return;}
